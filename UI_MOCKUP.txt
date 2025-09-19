@@ -1,0 +1,45 @@
+┌─────────────────────────────────────────────────────────────────┐
+│                            CodeMap                              │
+│                                                               ○ │
+├─────────────────────────────────────────────────────────────────┤
+│ ┌─────────────┬─────────────┬─────────────┬─────────────┐      │
+│ │   Summary   │Line-by-Line │  Glossary   │Learning Path│      │
+│ │      ▼      │             │             │             │      │
+│ └─────────────┴─────────────┴─────────────┴─────────────┘      │
+│                                                                 │
+│ ┌─────────────────────────────────────────────────────────────┐ │
+│ │                                                             │ │
+│ │ ## Summary                                                  │ │
+│ │                                                             │ │
+│ │ This is a simple "Hello World" program written in Python.  │ │
+│ │ It demonstrates the most basic output operation in Python   │ │
+│ │ programming.                                                │ │
+│ │                                                             │ │
+│ │ The program uses the built-in print() function to display  │ │
+│ │ a string message to the console. This is typically the     │ │
+│ │ first program that new Python developers write when        │ │
+│ │ learning the language, as it introduces fundamental...     │ │
+│ │                                                             │ │
+│ │ ▮ ← Content streaming in real-time                          │ │
+│ │                                                             │ │
+│ │                                                             │ │
+│ │                                                             │ │
+│ │                                                             │ │
+│ │                                                             │ │
+│ │                                                             │ │
+│ └─────────────────────────────────────────────────────────────┘ │
+│                                                                 │
+├─────────────────────────────────────────────────────────────────┤
+│            ⊞ Input Code              📄 Results                 │
+│                     ▲                                           │
+└─────────────────────────────────────────────────────────────────┘
+
+STREAMING BEHAVIOR:
+- Content appears progressively as it's generated
+- Cursor (▮) shows where new content is being added
+- User can start reading immediately
+- Smooth, engaging experience vs. waiting for complete response
+
+KEY IMPROVEMENT:
+Instead of showing "Loading..." for 10-30 seconds,
+users now see content building in real-time!
