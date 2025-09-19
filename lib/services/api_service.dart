@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:async';
-import 'dart:io';
 import 'package:codemap/utils/util.dart';
 import 'package:codemap/l10n/app_localizations.dart';
 import 'package:flutter/cupertino.dart';
@@ -85,13 +84,13 @@ Do not include any introduction, closing statements, or content outside of this 
           
           if (response.statusCode == 200) {
             String buffer = '';
-            await for (final chunk in response.stream.transform(const Utf8Decoder())) {
+            await for (final chunk in response.stream.transform(utf8.decoder)) {
               final lines = chunk.split('\n');
               for (final line in lines) {
                 if (line.trim().isEmpty) continue;
                 if (line.startsWith('data: ')) {
                   final data = line.substring(6).trim();
-                  if (data == '[DONE]') continue;
+                  if (data == '[DONE]') break;
                   
                   try {
                     final jsonData = jsonDecode(data);
@@ -113,6 +112,7 @@ Do not include any introduction, closing statements, or content outside of this 
             }
           } else {
             printDebug('API', 'Error: ${response.statusCode}');
+            throw Exception('API request failed with status ${response.statusCode}');
           }
         } finally {
           client.close();
@@ -124,13 +124,15 @@ Do not include any introduction, closing statements, or content outside of this 
         // by chunking the response
         printDebug('API', 'Model used: $model (simulated streaming)');
         final result = await _sendPromptNonStream(prompt, context, model);
-        if (result != null) {
+        if (result != null && result.isNotEmpty) {
           // Simulate streaming by yielding progressive chunks
           for (int i = 1; i <= result.length; i += 50) {
             yield result.substring(0, i > result.length ? result.length : i);
             // Small delay to simulate streaming
             await Future.delayed(const Duration(milliseconds: 50));
           }
+        } else {
+          throw Exception('Failed to get response from Gemini API');
         }
         break;
     }
