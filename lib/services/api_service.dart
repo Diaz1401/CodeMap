@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:async';
+import 'dart:io';
 import 'package:codemap/utils/util.dart';
 import 'package:codemap/l10n/app_localizations.dart';
 import 'package:flutter/cupertino.dart';
@@ -49,11 +51,92 @@ SEPARATOR04
 
 Do not include any introduction, closing statements, or content outside of this format. Only output what is inside this structure.''';
 
-  Future<String?> sendPrompt({
+  Stream<String> sendPromptStream({
     required String prompt,
     required BuildContext context,
     required String model,
-  }) async {
+  }) async* {
+    switch (model) {
+      case 'granite':
+        printDebug('API', 'Model used: $model (streaming)');
+        final url = nvidiaBaseUrl;
+        final body = jsonEncode({
+          "model": "ibm/granite-3.3-8b-instruct",
+          "messages": [
+            {"role": "system", "content": systemPrompt},
+            {"role": "user", "content": prompt},
+          ],
+          "temperature": 0.2,
+          "top_p": 0.7,
+          "max_tokens": 8192,
+          "stream": true,
+        });
+        
+        final request = http.Request('POST', Uri.parse(url));
+        request.headers.addAll({
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $nvidiaApiKey',
+        });
+        request.body = body;
+        
+        final client = http.Client();
+        try {
+          final response = await client.send(request);
+          
+          if (response.statusCode == 200) {
+            String buffer = '';
+            await for (final chunk in response.stream.transform(const Utf8Decoder())) {
+              final lines = chunk.split('\n');
+              for (final line in lines) {
+                if (line.trim().isEmpty) continue;
+                if (line.startsWith('data: ')) {
+                  final data = line.substring(6).trim();
+                  if (data == '[DONE]') continue;
+                  
+                  try {
+                    final jsonData = jsonDecode(data);
+                    if (jsonData['choices'] is List &&
+                        jsonData['choices'].isNotEmpty &&
+                        jsonData['choices'][0]['delta'] != null) {
+                      final delta = jsonData['choices'][0]['delta'];
+                      if (delta['content'] is String) {
+                        final content = delta['content'] as String;
+                        buffer += content;
+                        yield buffer;
+                      }
+                    }
+                  } catch (e) {
+                    printDebug('API', 'Error parsing streaming response: $e');
+                  }
+                }
+              }
+            }
+          } else {
+            printDebug('API', 'Error: ${response.statusCode}');
+          }
+        } finally {
+          client.close();
+        }
+        break;
+      case 'gemini':
+      default:
+        // Gemini doesn't support streaming in the same way, so we'll simulate it
+        // by chunking the response
+        printDebug('API', 'Model used: $model (simulated streaming)');
+        final result = await _sendPromptNonStream(prompt, context, model);
+        if (result != null) {
+          // Simulate streaming by yielding progressive chunks
+          for (int i = 1; i <= result.length; i += 50) {
+            yield result.substring(0, i > result.length ? result.length : i);
+            // Small delay to simulate streaming
+            await Future.delayed(const Duration(milliseconds: 50));
+          }
+        }
+        break;
+    }
+  }
+
+  Future<String?> _sendPromptNonStream(String prompt, BuildContext context, String model) async {
     switch (model) {
       case 'granite':
         printDebug('API', 'Model used: $model');
@@ -122,9 +205,6 @@ Do not include any introduction, closing statements, or content outside of this 
           ],
         });
 
-        // printDebug("API", "System Prompt: $systemPrompt $systemPromptLang");
-        // printDebug("API", "Prompt: $prompt");
-
         final response = await http.post(
           Uri.parse(url),
           headers: {'Content-Type': 'application/json'},
@@ -154,5 +234,13 @@ Do not include any introduction, closing statements, or content outside of this 
           return null;
         }
     }
+  }
+
+  Future<String?> sendPrompt({
+    required String prompt,
+    required BuildContext context,
+    required String model,
+  }) async {
+    return await _sendPromptNonStream(prompt, context, model);
   }
 }

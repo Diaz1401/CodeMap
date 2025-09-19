@@ -32,6 +32,7 @@ class _ResultsPageState extends State<ResultsPage> {
   String? _error;
   bool _hasAnalyzed = false;
   bool _didFetch = false;
+  StreamSubscription<String>? _streamSubscription;
 
   String _extractSection(String buffer, int section) {
     // section: 0 = Summary, 1 = Line-by-Line, 2 = Glossary, 3 = Learning Path
@@ -56,6 +57,8 @@ class _ResultsPageState extends State<ResultsPage> {
 
   @override
   void dispose() {
+    // Cancel stream subscription
+    _streamSubscription?.cancel();
     // Save our state before disposing
     _persistedMarkdownBuffer = _markdownBuffer;
     _persistedHasAnalyzed = _hasAnalyzed;
@@ -64,6 +67,9 @@ class _ResultsPageState extends State<ResultsPage> {
   }
 
   Future<void> _fetchAiResult() async {
+    // Cancel any existing stream subscription
+    await _streamSubscription?.cancel();
+    
     setState(() {
       _markdownBuffer = '';
       _loading = true;
@@ -71,29 +77,50 @@ class _ResultsPageState extends State<ResultsPage> {
     });
 
     final apiService = ApiService();
-    final result = await apiService.sendPrompt(
-      prompt: widget.code,
-      model: widget.model,
-      context: context,
-    );
-
-    if (result == null) {
-      setState(() {
-        _loading = false;
-        _error = AppLocalizations.of(context)!.resultErr;
-      });
-      return;
+    
+    try {
+      _streamSubscription = apiService.sendPromptStream(
+        prompt: widget.code,
+        model: widget.model,
+        context: context,
+      ).listen(
+        (partialResult) {
+          if (mounted) {
+            setState(() {
+              _markdownBuffer = partialResult;
+              _loading = false;
+              _hasAnalyzed = true;
+              // Update persisted values
+              _persistedMarkdownBuffer = partialResult;
+              _persistedHasAnalyzed = true;
+              _persistedCode = widget.code;
+            });
+          }
+        },
+        onError: (error) {
+          if (mounted) {
+            setState(() {
+              _loading = false;
+              _error = AppLocalizations.of(context)!.resultErr;
+            });
+          }
+        },
+        onDone: () {
+          if (mounted) {
+            setState(() {
+              _loading = false;
+            });
+          }
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = AppLocalizations.of(context)!.resultErr;
+        });
+      }
     }
-
-    setState(() {
-      _markdownBuffer = result;
-      _loading = false;
-      _hasAnalyzed = true;
-      // Update persisted values
-      _persistedMarkdownBuffer = result;
-      _persistedHasAnalyzed = true;
-      _persistedCode = widget.code;
-    });
   }
 
   @override
